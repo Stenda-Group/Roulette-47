@@ -97,7 +97,18 @@ struct SPlanification {
     std::string m_Type;          // mission, elusive…
     std::vector<std::string> m_Cibles;  // RepositoryId des cibles du contrat
     std::vector<SEntree> m_Entrees;     // les entrées DÉBLOQUÉES seulement
+    // Les entrées que le contrat lui-même autorise (« Contract.Data.Entrances »,
+    // RepositoryId en minuscules) ; vide = toutes celles du lieu. La page de
+    // préparation liste parfois celles d'une autre mission du même lieu
+    // (Île Ambrose : « Des ombres dans l'eau » et « La mutinerie ») : en imposer
+    // une, absente de la scène, empêche la mission de se charger (« Cannot
+    // load session », signalé le 28/11/2026).
+    std::vector<std::string> m_EntreesPermises;
 };
+
+// « Data.Entrances » d'un contrat (ou d'une mission des menus) : les entrées
+// qu'il autorise, en minuscules ; vide s'il n'en fixe pas.
+std::vector<std::string> EntreesDuContrat(const nlohmann::json& p_Contrat);
 
 // ---------------------------------------------------------------- Lecture
 

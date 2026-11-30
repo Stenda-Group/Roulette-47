@@ -459,6 +459,19 @@ std::vector<std::string> CiblesDesObjectifs(const json& p_Objectifs) {
     return s_Cibles;
 }
 
+std::vector<std::string> EntreesDuContrat(const json& p_Contrat) {
+    std::vector<std::string> s_Ids;
+    // Un contrat ({ Data }), ou une mission des menus ({ UserCentricContract: { Contract } }).
+    for (const auto* c : { &p_Contrat, &Chemin(p_Contrat, { "Contract" }), &Chemin(p_Contrat, { "UserCentricContract", "Contract" }),
+                           &Chemin(p_Contrat, { "Data", "UserCentricContract", "Contract" }) }) {
+        const auto& l = Chemin(*c, { "Data", "Entrances" });
+        if (!l.is_array()) continue;
+        for (const auto& x : l) if (x.is_string()) s_Ids.push_back(Bas(x.get<std::string>()));
+        if (!s_Ids.empty()) break;
+    }
+    return s_Ids;
+}
+
 bool LirePlanification(const json& p_Page, SPlanification& p_Planif, const Traducteur& p_Traduire) {
     const auto& d = Chemin(p_Page, { "data" });
     const auto& s_Entrees = Chemin(d, { "Entrances" });
@@ -479,6 +492,9 @@ bool LirePlanification(const json& p_Page, SPlanification& p_Planif, const Tradu
         }
     }
 
+    s.m_EntreesPermises = EntreesDuContrat(Chemin(d, { "Contract" }));
+    if (s.m_EntreesPermises.empty()) s.m_EntreesPermises = EntreesDuContrat(Chemin(d, { "UserCentric", "Contract" }));
+
     std::set<std::string> s_Debloquees;
     if (const auto& u = Chemin(d, { "UnlockedEntrances" }); u.is_array()) {
         for (const auto& x : u) if (x.is_string()) s_Debloquees.insert(Bas(x.get<std::string>()));
@@ -491,6 +507,7 @@ bool LirePlanification(const json& p_Page, SPlanification& p_Planif, const Tradu
         s_Entree.m_CleNom = Txt(e, "DisplayNameLocKey");
         LireReglesEntree(Chemin(e, { "Properties" }), s_Entree);
         if (s_Entree.m_Id.empty() || !s_Debloquees.contains(s_Entree.m_Id)) continue;
+        if (!s.m_EntreesPermises.empty() && std::ranges::find(s.m_EntreesPermises, s_Entree.m_Id) == s.m_EntreesPermises.end()) continue;
         s_Entree.m_Nom = Traduit(p_Traduire, s_Entree.m_CleNom, s_Entree.m_IdJeu);
         s.m_Entrees.push_back(std::move(s_Entree));
     }
@@ -600,12 +617,37 @@ SPreparation TirerPreparation(const SPlanification& p_Planif, const std::vector<
     // toutes. Un nom « Unknown » n'est jamais tiré quand il y a mieux.
     std::vector<const SEntree*> s_Candidates;
     {
-        const std::string s_Code = p_Planif.m_Lieu.rfind("LOCATION_", 0) == 0 ? p_Planif.m_Lieu.substr(9) : std::string();
-        const std::string s_Prefixe = "STARTING_LOCATION_" + s_Code + "_";
+        // Celles que le contrat autorise, s'il en fixe (Mutinerie : deux sur les
+        // neuf de l'Île Ambrose) : c'est la seule règle sûre.
+        const auto& s_Permises = p_Planif.m_EntreesPermises;
         for (const auto& e : p_Planif.m_Entrees) {
-            if (!s_Code.empty() && Haut(e.m_IdJeu).rfind(s_Prefixe, 0) == 0) s_Candidates.push_back(&e);
+            if (!s_Permises.empty() && std::ranges::find(s_Permises, e.m_Id) != s_Permises.end()) s_Candidates.push_back(&e);
         }
-        if (s_Candidates.empty()) {
+        // Sinon, le nom de code de la mission dans celui de l'entrée : en entier
+        // (« ANCESTRAL_BULLDOG »), puis son dernier mot (« GROG » : les entrées
+        // de LOCATION_ROCKY_GROG s'appellent STARTING_LOCATION_GROG_…), puis le
+        // lieu (« ROCKY » : celles de « Des ombres dans l'eau », sans celles de
+        // la mutinerie).
+        const std::string s_Code = p_Planif.m_Lieu.rfind("LOCATION_", 0) == 0 ? p_Planif.m_Lieu.substr(9) : std::string();
+        std::vector<std::string> s_Codes;
+        if (!s_Code.empty()) {
+            s_Codes.push_back(s_Code);
+            if (const auto s_Dernier = s_Code.rfind('_'); s_Dernier != std::string::npos) {
+                s_Codes.push_back(s_Code.substr(s_Dernier + 1));
+                s_Codes.push_back(s_Code.substr(0, s_Code.find('_')));
+            }
+        }
+        for (const auto& c : s_Codes) {
+            if (!s_Candidates.empty() || !s_Permises.empty()) break;
+            const std::string s_Prefixe = "STARTING_LOCATION_" + c + "_";
+            for (const auto& e : p_Planif.m_Entrees) {
+                if (Haut(e.m_IdJeu).rfind(s_Prefixe, 0) == 0) s_Candidates.push_back(&e);
+            }
+        }
+        // Rien de reconnu, et un contrat qui ne fixe rien : toutes. Un contrat qui
+        // fixe ses entrées sans qu'aucune soit débloquée : aucune imposée, le jeu
+        // part de celle par défaut.
+        if (s_Candidates.empty() && s_Permises.empty()) {
             for (const auto& e : p_Planif.m_Entrees) s_Candidates.push_back(&e);
         }
         std::vector<const SEntree*> s_Nommees;

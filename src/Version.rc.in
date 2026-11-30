@@ -1,0 +1,36 @@
+// Fiche d'identité Windows des deux DLL (propriétés > Détails) : éditeur,
+// produit, version. Sans elle, une DLL qui se fait passer pour version.dll
+// ressemble trait pour trait à un chargeur malveillant aux yeux des antivirus
+// à apprentissage automatique. Rempli par CMake (configure_file) depuis VERSION.
+
+#include <winver.h>
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION     @ROULETTE_VERSION_RC@
+ PRODUCTVERSION  @ROULETTE_VERSION_RC@
+ FILEFLAGSMASK   0x3fL
+ FILEFLAGS       0x0L
+ FILEOS          VOS_NT_WINDOWS32
+ FILETYPE        VFT_DLL
+ FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName",      "Stenda Group"
+            VALUE "FileDescription",  "@ROULETTE_DESCRIPTION@"
+            VALUE "FileVersion",      "@ROULETTE_VERSION@"
+            VALUE "InternalName",     "@ROULETTE_FICHIER@"
+            VALUE "LegalCopyright",   "Copyright (c) 2026 Stenda Group"
+            VALUE "OriginalFilename", "@ROULETTE_FICHIER@"
+            VALUE "ProductName",      "Roulette 47 (HITMAN World of Assassination mod)"
+            VALUE "ProductVersion",   "@ROULETTE_VERSION@"
+            VALUE "Comments",         "https://github.com/Stenda-Group/Roulette-47"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

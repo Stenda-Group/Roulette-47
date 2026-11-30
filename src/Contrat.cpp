@@ -176,9 +176,10 @@ void ReglerContrat(json& p_Donnees, EMode p_Mode) {
         if (s_Gardees.empty()) s_Gardees.push_back({ { "Difficulty", "normal" }, { "Bricks", json::array() } });
         *s_It = std::move(s_Gardees);
     }
-    else {
-        p_Donnees["GameDifficulties"] = json::array({ { { "Difficulty", "normal" }, { "Bricks", json::array() } } });
-    }
+    // Un contrat SANS « GameDifficulties » n'a qu'une difficulté : les missions
+    // spéciales (« La mutinerie », « Le revenant »). On n'en ajoute pas : le jeu
+    // affichait alors un choix « Professionnel » qu'il ne savait pas charger, et
+    // la mission ne démarrait jamais (« Cannot load session », 28/11/2026).
 
     // Sans filet, dans tous les modes (Julien, 25/11/2026) : ni sauvegarde ni
     // chargement, comme une cible fugitive.

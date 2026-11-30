@@ -1313,6 +1313,7 @@ void Roulette::PreparerPlanification() {
     p.m_Type = m.m_Type;
     p.m_Cibles = m.m_Cibles;
     p.m_Entrees = EntreesPourMission(m_EntreesPossedees, d.m_Id, m);
+    p.m_EntreesPermises = EntreesDuContrat(m.m_Brut);
     for (auto& e : p.m_Entrees) {
         if (const auto* x = m_Depot.Trouver(e.m_Id)) {
             e.m_Image = x->m_Image;

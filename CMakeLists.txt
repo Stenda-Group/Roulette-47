@@ -53,7 +53,21 @@ endif()
 set(WEBVIEW2 "${CMAKE_SOURCE_DIR}/sdk/webview2/build/native")
 
 # ---------------------------------------------------------------- version.dll
-add_library(version SHARED src/chargeur/version.cpp)
+# Fiche d'identité Windows de chaque DLL (src/Version.rc.in).
+string(REPLACE "." "," ROULETTE_VERSION_RC "${ROULETTE_VERSION}")
+string(REGEX MATCHALL "," s_Virgules "${ROULETTE_VERSION_RC}")
+list(LENGTH s_Virgules s_NbVirgules)
+foreach(i RANGE ${s_NbVirgules} 2)
+    string(APPEND ROULETTE_VERSION_RC ",0")
+endforeach()
+set(ROULETTE_DESCRIPTION "Roulette 47 loader (forwards to the Windows version.dll)")
+set(ROULETTE_FICHIER "version.dll")
+configure_file(src/Version.rc.in "${CMAKE_BINARY_DIR}/version_chargeur.rc" @ONLY)
+set(ROULETTE_DESCRIPTION "Roulette 47 - random contracts for HITMAN World of Assassination")
+set(ROULETTE_FICHIER "Roulette47.dll")
+configure_file(src/Version.rc.in "${CMAKE_BINARY_DIR}/version_roulette.rc" @ONLY)
+
+add_library(version SHARED src/chargeur/version.cpp "${CMAKE_BINARY_DIR}/version_chargeur.rc")
 set_target_properties(version PROPERTIES OUTPUT_NAME version)
 target_compile_options(version PRIVATE /EHsc)
 
@@ -77,7 +91,7 @@ set(SOURCES_MOD
     src/Droits.cpp
     src/MiseAJour.cpp
 )
-add_library(Roulette SHARED ${SOURCES_MOD} ${SOURCES_MINHOOK} "${miniz_SOURCE_DIR}/miniz.c")
+add_library(Roulette SHARED ${SOURCES_MOD} ${SOURCES_MINHOOK} "${miniz_SOURCE_DIR}/miniz.c" "${CMAKE_BINARY_DIR}/version_roulette.rc")
 set_target_properties(Roulette PROPERTIES OUTPUT_NAME Roulette47)
 # /EHa : une erreur d'accès en lisant la mémoire du jeu (rattrapée par __except)
 # déroule quand même les destructeurs. Avec /EHsc, un verrou resterait pris et
@@ -117,6 +131,15 @@ add_executable(EssaiMaj tools/essai_maj.cpp src/MiseAJour.cpp src/Diagnostic.cpp
 target_compile_options(EssaiMaj PRIVATE /EHsc)
 target_include_directories(EssaiMaj PRIVATE src "${miniz_SOURCE_DIR}")
 target_link_libraries(EssaiMaj PRIVATE nlohmann_json::nlohmann_json winhttp bcrypt)
+
+# ---------------------------------------------------------------- Essai des entrées
+# L'entrée tirée appartient à la mission (tools/essai_entrees.cpp).
+add_executable(EssaiEntrees tools/essai_entrees.cpp src/Menus.cpp src/Contrat.cpp src/Tirage.cpp src/Langue.cpp src/Glacier.cpp src/Depot.cpp src/Moteur.cpp
+    src/Diagnostic.cpp src/Http.cpp ${SOURCES_MINHOOK} "${miniz_SOURCE_DIR}/miniz.c")
+target_compile_options(EssaiEntrees PRIVATE /EHa)
+target_include_directories(EssaiEntrees PRIVATE src
+    "${minhook_SOURCE_DIR}/src/hde" "${miniz_SOURCE_DIR}")
+target_link_libraries(EssaiEntrees PRIVATE nlohmann_json::nlohmann_json)
 
 # ---------------------------------------------------------------- Essai des DLC
 # Une mission d'un DLC que le joueur n'a pas n'est jamais tirée (tools/essai_droits.cpp).

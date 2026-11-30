@@ -425,6 +425,25 @@ std::vector<std::string> JetonsDesTenues(const SPlanification& p_Planif, const s
     return s_Jetons;
 }
 
+// Une machine à états dont un événement est un meurtre ou une mort : « Kill »,
+// « Soders_Dead » (Hokkaido), « Target1Killed » (escalades). Ses « Targets »
+// sont alors des personnes. Sinon ce sont des objets : « L'étreinte du serpent »
+// (Santa Fortuna) a pour second objectif principal de RAMASSER des documents
+// (ItemPickedUp), et la roulette les a donnés à tuer au fil de fer (30/11/2026).
+// Ordinateurs piratés, coffres vidés, tenues à porter : même cas.
+bool ReagitAUnMeurtre(const json& p_Definition) {
+    const auto& s_Etats = Chemin(p_Definition, { "States" });
+    if (!s_Etats.is_object()) return false;
+    for (const auto& [_, s_Etat] : s_Etats.items()) {
+        if (!s_Etat.is_object()) continue;
+        for (const auto& [s_Evenement, __] : s_Etat.items()) {
+            if (s_Evenement == "Kill" || s_Evenement.find("Killed") != std::string::npos ||
+                (s_Evenement.size() >= 4 && s_Evenement.ends_with("Dead"))) return true;
+        }
+    }
+    return false;
+}
+
 std::vector<std::string> CiblesDesObjectifs(const json& p_Objectifs) {
     std::vector<std::string> s_Cibles;
     if (!p_Objectifs.is_array()) return s_Cibles;
@@ -443,7 +462,7 @@ std::vector<std::string> CiblesDesObjectifs(const json& p_Objectifs) {
             // Machine à états : ses cibles sont dans « Context.Targets » — une
             // seule (« kill »), ou un groupe (Berlin : 5 agents parmi 11).
             const auto& t = Chemin(o, { "Definition", "Context", "Targets" });
-            if (t.is_array()) {
+            if (t.is_array() && ReagitAUnMeurtre(Chemin(o, { "Definition" }))) {
                 for (const auto& x : t) {
                     if (!x.is_string()) continue;
                     const auto s_Cible = Bas(x.get<std::string>());
@@ -558,7 +577,14 @@ std::vector<SDestination> DestinationsDepuisJson(const json& p_Json) {
                         }
                     }
                 }
-                if (const auto& b = Chemin(y, { "brut" }); b.is_object()) c.m_Brut = b;
+                if (const auto& b = Chemin(y, { "brut" }); b.is_object()) {
+                    c.m_Brut = b;
+                    // Les cibles en cache suivent la règle de la version qui les a
+                    // écrites : celles d'avant la v0.26 comptaient les documents
+                    // d'« Une maison sur le sable ». Le contrat gardé fait foi.
+                    const auto& U = b.contains("UserCentricContract") && b["UserCentricContract"].is_object() ? b["UserCentricContract"] : b;
+                    if (const auto& o = Chemin(U, { "Contract", "Data", "Objectives" }); o.is_array()) c.m_Cibles = CiblesDesObjectifs(o);
+                }
                 d.m_Missions.push_back(std::move(c));
             }
         }

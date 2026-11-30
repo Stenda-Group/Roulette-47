@@ -2135,6 +2135,11 @@ bool Roulette::PreparerNiveau() {
     m_Pnj.clear();
 
     // ------------------------------------------------ Mission
+    // Les cibles que les objectifs du contrat donnent à TUER : le moteur range
+    // aussi parmi ses cibles les objets d'un objectif (les documents de
+    // « L'étreinte du serpent »), qu'on ne doit pas tirer. Vide = format inconnu,
+    // on garde alors tout ce que donne le moteur.
+    std::vector<std::string> s_ATuer;
     if (const auto* s_Contexte = Glacier::Contexte()) {
         const auto s_IdLieu = VersTexte(s_Contexte->IdLieu());
         m_IdLieu = s_IdLieu;
@@ -2143,6 +2148,7 @@ bool Roulette::PreparerNiveau() {
         m_Lieu = s_Ville.empty() ? s_IdLieu : (s_Pays.empty() ? s_Ville : s_Ville + ", " + s_Pays);
 
         const auto s_Contrat = VersJson(s_Contexte->Donnees());
+        if (s_Contrat.contains("Data")) s_ATuer = CiblesDesObjectifs(s_Contrat["Data"].value("Objectives", nlohmann::json()));
         const auto s_Meta = s_Contrat.contains("Metadata") ? s_Contrat["Metadata"] : nlohmann::json::object();
         const auto s_CleTitre = ChampTexte(s_Meta, "Title");
         m_TitreMission = EstUneCle(s_CleTitre) ? Moteur::Traduire(s_CleTitre) : s_CleTitre;
@@ -2158,6 +2164,10 @@ bool Roulette::PreparerNiveau() {
         s_Cible.m_Id = s_Info.m_IdDepot.EnTexte();
 
         if (!s_Vues.insert(s_Cible.m_Id).second) {
+            continue;
+        }
+        if (!s_ATuer.empty() && std::ranges::find(s_ATuer, EnMinuscules(s_Cible.m_Id)) == s_ATuer.end()) {
+            Diag("Cible {} écartée : aucun objectif ne demande de la tuer.", s_Cible.m_Id);
             continue;
         }
 

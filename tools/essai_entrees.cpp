@@ -105,6 +105,46 @@ int main() {
                  s_Normale["GameDifficulties"][0]["Difficulty"] == "normal");
     }
 
+    // « L'étreinte du serpent » (Santa Fortuna) : une cible à tuer et des
+    // documents à ramasser. Les documents avaient été tirés comme cible (30/11/2026).
+    {
+        const auto s_Objectifs = nlohmann::json::parse(R"([
+            { "Id": "a", "Primary": true, "SuccessEvent": { "EventName": "Kill", "EventValues": { "RepositoryId": "1E8BBF5A-0000-0000-0000-000000000001" } } },
+            { "Id": "b", "Category": "primary", "ObjectiveType": "custom", "Type": "statemachine",
+              "Definition": { "Context": { "Targets": ["e5bde241-0000-0000-0000-000000000002"] },
+                              "States": { "Start": { "ItemPickedUp": { "Transition": "Success" } } } } },
+            { "Id": "c", "Category": "primary", "ObjectiveType": "setpiece", "Type": "statemachine",
+              "Definition": { "Context": { "Targets": ["5651198f-0000-0000-0000-000000000003"] },
+                              "States": { "Start": { "Soders_Dead": [{ "Transition": "Success" }] } } } },
+            { "Id": "d", "Category": "primary", "ObjectiveType": "setpiece", "Type": "statemachine",
+              "Definition": { "Context": { "Targets": ["00000000-0000-0000-0000-000000000004"] },
+                              "States": { "Start": { "LaptopHacked": { "Transition": "Success" } } } } },
+            { "Id": "e", "Category": "primary", "ObjectiveType": "custom", "Type": "statemachine",
+              "Definition": { "Context": { "Targets": ["00000000-0000-0000-0000-000000000005"] },
+                              "States": { "Start": { "Pacify": [], "Target1Killed": { "Transition": "Success" } } } } }
+        ])");
+        const auto s_Cibles = CiblesDesObjectifs(s_Objectifs);
+        const auto A = [&](const std::string& p_Id) { return std::ranges::find(s_Cibles, p_Id) != s_Cibles.end(); };
+        Verifier("serpent : Reddington est une cible", A("1e8bbf5a-0000-0000-0000-000000000001"));
+        Verifier("serpent : les documents n'en sont pas", !A("e5bde241-0000-0000-0000-000000000002"));
+        Verifier("Hokkaido : Soders reste une cible (Soders_Dead)", A("5651198f-0000-0000-0000-000000000003"));
+        Verifier("ordinateur piraté : pas une cible", !A("00000000-0000-0000-0000-000000000004"));
+        Verifier("escalade « Target1Killed » : une cible", A("00000000-0000-0000-0000-000000000005"));
+        Verifier("serpent : trois cibles en tout", s_Cibles.size() == 3);
+
+        // destinations.json écrit avant la v0.26 : les documents y sont encore
+        // dans « cibles » (« Une maison sur le sable », vu en jeu le 30/11/2026).
+        nlohmann::json s_Cache = nlohmann::json::array();
+        s_Cache.push_back({ { "id", "LOCATION_PARENT_MARRAKECH" }, { "missions", nlohmann::json::array() } });
+        s_Cache[0]["missions"].push_back({ { "id", "m1" }, { "titre", "Une maison sur le sable" },
+            { "cibles", { "1e8bbf5a-0000-0000-0000-000000000001", "e5bde241-0000-0000-0000-000000000002" } },
+            { "brut", { { "UserCentricContract", { { "Contract", { { "Data", { { "Objectives", s_Objectifs } } } } } } } } } });
+        const auto s_Relues = DestinationsDepuisJson(s_Cache);
+        const auto& s_Recalc = s_Relues.at(0).m_Missions.at(0).m_Cibles;
+        Verifier("cache d'avant la v0.26 : documents retirés à la lecture",
+                 s_Recalc.size() == 3 && std::ranges::find(s_Recalc, "e5bde241-0000-0000-0000-000000000002") == s_Recalc.end());
+    }
+
     std::cout << s_Controles << " contrôles, " << s_Erreurs << " erreur(s).\n";
     std::cout << (s_Erreurs == 0 ? "Tout est bon.\n" : "À REPRENDRE.\n");
     return s_Erreurs == 0 ? 0 : 1;

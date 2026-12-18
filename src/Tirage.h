@@ -130,6 +130,9 @@ struct SPreparation {
     // sans effet sur le jeu). Vide : celui du jeu. Jamais pour une entrée qui
     // fait partir 47 dans une autre tenue.
     SImpose m_Costume;
+    // Entrée scénarisée (Dubaï, départ en parachute) : l'équipement reste
+    // celui du jeu, rien n'est imposé ni retiré (v0.27, voir EntreeScenarisee).
+    bool m_EquipementLibre = false;
 
     [[nodiscard]] bool Vide() const { return m_Entree.Vide() && m_Arme.Vide() && m_Objet.Vide() && m_Objet2.Vide(); }
 };

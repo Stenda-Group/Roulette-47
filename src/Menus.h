@@ -191,6 +191,14 @@ std::vector<std::string> JetonsDesTenues(const SPlanification& p_Planif, const s
 // l'équipement tirés sont présélectionnés. Rend vrai si la page a changé.
 // p_Strict : les emplacements sans objet tiré (armes portées, cachette, second
 // équipement non tiré) sont vidés au lieu de garder le dernier choix du joueur.
+// Une entrée dont le début est scénarisé et attend l'équipement du jeu : le
+// départ en parachute de Dubaï (le tutoriel fait ouvrir la fenêtre avec
+// l'appareil photo ; avec l'équipement de la roulette, il ne se termine pas —
+// signalé sur Nexus, 02/12/2026). Les contrats d'IOI à équipement imposé ne
+// partent jamais de là. Écartée du tirage quand une autre entrée convient ;
+// seule possible, elle laisse l'équipement au jeu.
+bool EntreeScenarisee(const std::string& p_IdJeu);
+
 bool ImposerPlanification(nlohmann::json& p_Page, const SPreparation& p_Preparation, bool p_Strict = false);
 
 // Liste d'un emplacement : réduite à l'objet tiré, s'il y figure. Rend vrai si

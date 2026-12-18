@@ -1056,17 +1056,25 @@ bool Roulette::PreparerAvantMission(nlohmann::json& p_Page) {
         if (s_Mode == EMode::Assassin) Resserrer([](const SEntree& e) { return e.m_ArmePermise; });
         Resserrer([](const SEntree& e) { return e.m_Equipements >= 2; });
     }
+    {
+        std::vector<const SEntree*> s_Reste;
+        for (const auto* e : s_Convenables) if (!EntreeScenarisee(e->m_IdJeu)) s_Reste.push_back(e);
+        if (!s_Reste.empty()) s_Convenables = std::move(s_Reste);
+    }
 
     const auto s_Tiree = std::ranges::find(s_Planif.m_Entrees, s_Entree.m_Id, &SEntree::m_Id);
     const bool s_Absente = s_Tiree == s_Planif.m_Entrees.end();
     const bool s_Deguisee = !s_Absente && s_Mode != EMode::Freestyle && !s_Tiree->m_EnCostume &&
                             std::ranges::any_of(s_Convenables, [](const SEntree* e) { return e->m_EnCostume; });
 
-    if (!s_Convenables.empty() && (s_Absente || s_Deguisee)) {
+    const bool s_Scenarisee = !s_Absente && EntreeScenarisee(s_Tiree->m_IdJeu) &&
+                              std::ranges::any_of(s_Convenables, [](const SEntree* e) { return !EntreeScenarisee(e->m_IdJeu); });
+
+    if (!s_Convenables.empty() && (s_Absente || s_Deguisee || s_Scenarisee)) {
         const auto& e = *s_Convenables[std::uniform_int_distribution<size_t>(0, s_Convenables.size() - 1)(m_Hasard)];
         if (s_Entree.Vide()) Diag("Préparation : lieu de départ choisi sur la page (mode {}) : « {} ».", LibelleMode(s_Mode), e.m_Nom);
         else Diag("Préparation : l'entrée tirée « {} » ne va pas ({}), remplacée par « {} ».", s_Entree.m_Nom,
-                  s_Absente ? "absente de cette mission" : "47 n'y part pas en costume", e.m_Nom);
+                  s_Absente ? "absente de cette mission" : s_Scenarisee ? "départ scénarisé" : "47 n'y part pas en costume", e.m_Nom);
         s_Entree.m_Id = e.m_Id;
         s_Entree.m_IdJeu = e.m_IdJeu;
         s_Entree.m_Nom = e.m_Nom;
@@ -1090,6 +1098,19 @@ bool Roulette::PreparerAvantMission(nlohmann::json& p_Page) {
         }
         if (s_It->m_Equipements <= 1 && !p.m_Objet2.Vide()) {
             Diag("Préparation : « {} » n'admet qu'un équipement, second objet retiré.", s_Entree.m_Nom);
+            p.m_Objet2 = {};
+        }
+    }
+
+    // Seul départ possible et scénarisé (Dubaï en parachute, sans autre entrée
+    // débloquée) : l'équipement reste celui du jeu (EntreeScenarisee).
+    {
+        auto& p = m_TiragePrepare.m_Preparation;
+        p.m_EquipementLibre = EntreeScenarisee(s_Entree.m_IdJeu);
+        if (p.m_EquipementLibre) {
+            Diag("Préparation : « {} » est un départ scénarisé, l'équipement reste celui du jeu.", s_Entree.m_Nom);
+            p.m_Arme = {};
+            p.m_Objet = {};
             p.m_Objet2 = {};
         }
     }

@@ -145,6 +145,42 @@ int main() {
                  s_Recalc.size() == 3 && std::ranges::find(s_Recalc, "e5bde241-0000-0000-0000-000000000002") == s_Recalc.end());
     }
 
+    // Dubaï : le départ en parachute (tutoriel de l'appareil photo) n'est
+    // jamais tiré quand une autre entrée convient (v0.27, signalé sur Nexus).
+    {
+        std::vector<SEntree> s_Dubai = {
+            Entree("bc531204-8e82-4550-b2a7-829b047dc6cc", "STARTING_LOCATION_GOLDEN_GECKO_OUTSIDE_DEFAULT_COMMENTARY"),
+            Entree("a4e53696-94ca-4eeb-8e82-e235c212897f", "STARTING_LOCATION_GOLDEN_GECKO_INSIDE_DEFAULT"),
+        };
+        for (const EMode m : { EMode::Freestyle, EMode::Assassin, EMode::Puriste }) {
+            SPlanification p;
+            p.m_Lieu = "LOCATION_GOLDEN_GECKO";
+            p.m_Entrees = s_Dubai;
+            const auto v = Tirer(p, m, 60);
+            Verifier("Dubaï : jamais le départ en parachute s'il y a une autre entrée (mode " + std::to_string(static_cast<int>(m)) + ")",
+                     v.size() == 1 && *v.begin() == "STARTING_LOCATION_GOLDEN_GECKO_INSIDE_DEFAULT");
+        }
+        Verifier("Dubaï : le départ en parachute est scénarisé", EntreeScenarisee("STARTING_LOCATION_GOLDEN_GECKO_OUTSIDE_DEFAULT") &&
+                 EntreeScenarisee("STARTING_LOCATION_GOLDEN_GECKO_OUTSIDE_DEFAULT_COMMENTARY") && !EntreeScenarisee("STARTING_LOCATION_GOLDEN_GECKO_INSIDE_DEFAULT"));
+
+        // Seul départ possible : l'équipement reste au jeu.
+        SPreparation s_Libre;
+        s_Libre.m_Entree.m_Id = "bc531204-8e82-4550-b2a7-829b047dc6cc";
+        s_Libre.m_Entree.m_IdJeu = "STARTING_LOCATION_GOLDEN_GECKO_OUTSIDE_DEFAULT_COMMENTARY";
+        s_Libre.m_EquipementLibre = true;
+        nlohmann::json s_Contrat = { { "Data", nlohmann::json::object() } };
+        AjouterEquipementObligatoire(s_Contrat, s_Libre);
+        Verifier("départ scénarisé : pas d'équipement obligatoire, entrée imposée",
+                 !s_Contrat["Data"].contains("MandatoryLoadout") && s_Contrat["Data"]["Entrances"].size() == 1);
+        nlohmann::json s_Page = { { "data", { { "LoadoutItemsData", { { "Items", nlohmann::json::array({ 1, 2 }) } } }, { "LoadoutData", nlohmann::json::array({
+            { { "SlotName", "concealedweapon" }, { "Recommended", { { "item", 1 } } } } }) } } } };
+        const auto s_Avant = s_Page;
+        bool s_Absent = false;
+        ImposerEmplacement(s_Page, s_Libre, s_Absent, true);
+        ImposerPlanification(s_Page, s_Libre, true);
+        Verifier("départ scénarisé : listes et équipement recommandé du jeu intacts", s_Page == s_Avant);
+    }
+
     std::cout << s_Controles << " contrôles, " << s_Erreurs << " erreur(s).\n";
     std::cout << (s_Erreurs == 0 ? "Tout est bon.\n" : "À REPRENDRE.\n");
     return s_Erreurs == 0 ? 0 : 1;

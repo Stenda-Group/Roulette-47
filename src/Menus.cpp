@@ -702,6 +702,7 @@ SPreparation TirerPreparation(const SPlanification& p_Planif, const std::vector<
         if (p_Mode == EMode::Assassin) Resserrer([](const SEntree& e) { return e.m_ArmePermise; });
         Resserrer([](const SEntree& e) { return e.m_Equipements >= 2; });
     }
+    Resserrer([](const SEntree& e) { return !EntreeScenarisee(e.m_IdJeu); });
 
     // Freestyle : une cible à tuer dans une tenue donnée, et une entrée qui fait
     // partir 47 dans cette tenue — on part de là (Julien, 24/11/2026).
@@ -860,7 +861,7 @@ bool ImposerPlanification(json& p_Page, const SPreparation& p_Preparation, bool 
     // L'arme et les objets tirés, présélectionnés (« Recommended », comme le jeu
     // présélectionne le dernier équipement utilisé). Le premier emplacement
     // « gear » reçoit l'objet, le second le second objet (ou reste libre).
-    if (d.contains("LoadoutData") && d["LoadoutData"].is_array()) {
+    if (!p_Preparation.m_EquipementLibre && d.contains("LoadoutData") && d["LoadoutData"].is_array()) {
         int s_Gears = 0;
 
         for (auto& s_Emplacement : d["LoadoutData"]) {
@@ -1026,6 +1027,7 @@ std::string ContratDeLaPage(const json& p_Page) {
 
 bool ImposerEmplacement(json& p_Page, const SPreparation& p_Preparation, bool& p_Absent, bool p_Strict) {
     p_Absent = false;
+    if (p_Preparation.m_EquipementLibre) return false;
     if (!p_Page.is_object() || !p_Page.contains("data") || !p_Page["data"].is_object()) return false;
 
     auto& d = p_Page["data"];
@@ -1065,6 +1067,10 @@ bool ImposerEmplacement(json& p_Page, const SPreparation& p_Preparation, bool& p
     return true;
 }
 
+bool EntreeScenarisee(const std::string& p_IdJeu) {
+    return Haut(p_IdJeu).starts_with("STARTING_LOCATION_GOLDEN_GECKO_OUTSIDE");
+}
+
 // Verrouille la préparation par les moyens du jeu lui-même :
 //  - « MandatoryLoadout » : l'équipement imposé (celui des missions spéciales).
 //    Le modèle de la page de préparation retire tout l'écran « Préparation »
@@ -1076,6 +1082,9 @@ bool ImposerEmplacement(json& p_Page, const SPreparation& p_Preparation, bool& p
 bool AjouterEquipementObligatoire(json& p_Contrat, const SPreparation& p_Preparation) {
     if (!p_Contrat.is_object() || !p_Contrat.contains("Data") || !p_Contrat["Data"].is_object()) return false;
 
+    if (!p_Preparation.m_Entree.Vide()) p_Contrat["Data"]["Entrances"] = json::array({ p_Preparation.m_Entree.m_Id });
+    if (p_Preparation.m_EquipementLibre) return true;
+
     json s_Liste = json::array();
     for (const auto* s : { &p_Preparation.m_Arme, &p_Preparation.m_Objet, &p_Preparation.m_Objet2, &p_Preparation.m_Costume }) {
         if (s->Vide() || s->m_IdJeu.empty()) continue;
@@ -1083,6 +1092,5 @@ bool AjouterEquipementObligatoire(json& p_Contrat, const SPreparation& p_Prepara
     }
 
     p_Contrat["Data"]["MandatoryLoadout"] = std::move(s_Liste);
-    if (!p_Preparation.m_Entree.Vide()) p_Contrat["Data"]["Entrances"] = json::array({ p_Preparation.m_Entree.m_Id });
     return true;
 }

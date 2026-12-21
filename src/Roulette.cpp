@@ -2056,6 +2056,7 @@ void Roulette::ChaqueImage() {
                 m_DemandeReleve = false;
                 m_Pnj.clear();
                 m_Marques.clear();
+                m_MarquesCibles.clear();
                 m_Rompu = false;
                 m_TirageInjecte = false;
 
@@ -2090,6 +2091,11 @@ void Roulette::ChaqueImage() {
             }
         }
 
+        if (m_EnMission && !m_MarquesCibles.empty() && s_Maintenant - m_DerniereTenue > 1.0) {
+            m_DerniereTenue = s_Maintenant;
+            TenirMarques();
+        }
+
         if (m_EnMission && m_DemandeTirage) {
             Marquer(false); // un nouveau tirage remplace les PNJ marqués
 
@@ -2103,6 +2109,7 @@ void Roulette::ChaqueImage() {
                     m_DemandeReleve = false;
                     for (auto& t : m_Tirage.m_Tenues) if (t.m_EstCostume) t.m_Image = m_ImageCostume;
                     if (m_Images) for (const auto& t : m_Tirage.m_Tenues) m_Images->Demander(t.m_Image);
+                    MarquerCiblesDuTirage();
                     m_DemandeTirage = false;
                     s_Change = true;
                 }
@@ -2112,6 +2119,7 @@ void Roulette::ChaqueImage() {
                 ComposerCibles();
                 Tirer(m_Tirage, m_Reglages, m_Hasard);
                 Marquer(true);
+                MarquerCiblesDuTirage();
                 m_DemandeTirage = false;
                 ++m_NumeroTirage;
                 s_Change = true;
@@ -2439,6 +2447,52 @@ void Roulette::Marquer(bool p_Marquer) {
 
     if (!p_Marquer) {
         m_Marques.clear();
+        for (auto* s_Acteur : m_MarquesCibles) if (s_Acteur) s_Acteur->MarquerCible(false);
+        m_MarquesCibles.clear();
+    }
+}
+
+// Les cibles du tirage que le jeu ne marque pas lui-même. Ses objectifs étant
+// masqués (réglage « remplacer les objectifs »), une mission dont les cibles ne
+// sont déclarées que par des machines à états ne montrait plus AUCUNE cible en
+// rouge en Instinct (« L'auteur », Sapienza, 21/12/2026). On pose le drapeau
+// sur celles qui ne l'ont pas, et seul celui-là est retiré ensuite.
+void Roulette::MarquerCiblesDuTirage() {
+    std::map<std::string, Glacier::Acteur*> s_Acteurs;
+    for (const auto& s_Info : Glacier::CiblesDuContrat()) {
+        if (s_Info.m_Acteur.m_pInterface) s_Acteurs.emplace(EnMinuscules(s_Info.m_IdDepot.EnTexte()), s_Info.m_Acteur.m_pInterface);
+    }
+    for (const auto& p : m_Pnj) {
+        if (p.m_Acteur && !p.m_IdDepot.empty()) s_Acteurs.emplace(EnMinuscules(p.m_IdDepot), p.m_Acteur);
+    }
+
+    int s_Deja = 0, s_Posees = 0, s_Introuvables = 0;
+    for (const auto& c : m_Tirage.m_Cibles) {
+        if (c.m_Id.empty() || c.m_Id.starts_with("pnj:")) continue; // PNJ marqués par Marquer()
+        const auto s_It = s_Acteurs.find(EnMinuscules(c.m_Id));
+        if (s_It == s_Acteurs.end() || !s_It->second) { ++s_Introuvables; continue; }
+        if (std::ranges::find(m_MarquesCibles, s_It->second) != m_MarquesCibles.end()) continue;
+        if (s_It->second->CibleDuContrat()) { ++s_Deja; continue; }
+        s_It->second->MarquerCible(true);
+        m_MarquesCibles.push_back(s_It->second);
+        ++s_Posees;
+    }
+    m_TenueSignalee = false;
+
+    Diag("Halo des cibles : {} déjà marquée(s) par le jeu, {} marquée(s) par la roulette, {} sans personnage trouvé.",
+         s_Deja, s_Posees, s_Introuvables);
+}
+
+// Si le jeu retire le drapeau d'une cible encore vivante, on le repose (une
+// cible morte le garde retiré : ni halo ni icône sur un corps).
+void Roulette::TenirMarques() {
+    for (auto* s_Acteur : m_MarquesCibles) {
+        if (!s_Acteur || !s_Acteur->Vivant() || s_Acteur->CibleDuContrat()) continue;
+        s_Acteur->MarquerCible(true);
+        if (!m_TenueSignalee) {
+            m_TenueSignalee = true;
+            Diag("Halo des cibles : le jeu l'avait retiré à une cible vivante, reposé.");
+        }
     }
 }
 

@@ -65,6 +65,8 @@ private:
     void ChoisirImagesObjets(); // une image du jeu pour chaque méthode et pour le costume
     void ComposerCibles();      // cibles du contrat + PNJ tirés au sort
     void Marquer(bool p_Marquer); // halo rouge et icône de carte sur les PNJ cibles
+    void MarquerCiblesDuTirage(); // halo rouge sur les cibles que le jeu ne marque pas
+    void TenirMarques();          // le reposer si le jeu l'a retiré à une cible vivante
     void RetenirPnjDuLieu();    // garde PNJ et tenues du lieu (tirage d'avant-mission)
 
     // Thread de l'interface.
@@ -145,6 +147,9 @@ private:
     std::vector<SPnj> m_Pnj;
     std::vector<SObjectifCible> m_CiblesContrat;
     std::vector<Glacier::Acteur*> m_Marques;  // PNJ marqués comme cibles en ce moment
+    std::vector<Glacier::Acteur*> m_MarquesCibles; // cibles du tirage marquées par la roulette
+    double m_DerniereTenue = 0.0;
+    bool m_TenueSignalee = false;
 
     // Avant la mission (pages des menus, voir Menus.h).
     std::vector<SDestination> m_Destinations;    // gardées dans destinations.json
